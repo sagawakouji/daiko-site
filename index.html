@@ -106,6 +106,12 @@
   .f-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media (max-width:560px){.f-row{grid-template-columns:1fr}}
   .form-done{display:none;text-align:center;padding:20px}
+  .chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:4px 0 16px}
+  .chk input{width:20px;height:20px;margin-top:3px;flex:none}
+  .hp{position:absolute;left:-9999px}
+  .member-hello{max-width:640px;margin:0 auto 16px;background:#e8f5ee;border:1px solid #b7e0c8;border-radius:12px;padding:12px 16px;font-size:14px;display:none}
+  .member-hello.show{display:block}
+  .form-err{color:var(--ng);font-size:14px;margin-top:8px}
   .form-done.show{display:block}
 
   /* ---------- faq ---------- */
@@ -163,6 +169,7 @@
       <a href="#flow">ご利用の流れ</a>
       <a href="#area">対応エリア</a>
       <a href="#reserve">ネット予約</a>
+      <a href="#member">会員登録</a>
       <a href="#faq">よくある質問</a>
     </nav>
     <a class="hd-tel" data-tel href="#">📞 <span data-bind="tel">000-0000-0000</span></a>
@@ -307,7 +314,9 @@
     <span class="tag">RESERVE</span>
     <h2 class="sec">ネット予約</h2>
     <p class="sec-lead">送信後、スタッフから折り返しのお電話で予約を確定します。<br>お急ぎの場合はお電話ください。</p>
+    <div class="member-hello" id="memberHello"></div>
     <form class="book" id="bookForm">
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="f-row">
         <div class="f"><label>お名前<span class="req">必須</span></label><input name="name" required placeholder="札幌 太郎"></div>
         <div class="f"><label>電話番号<span class="req">必須</span></label><input name="tel" type="tel" required placeholder="090-1234-5678" inputmode="tel"></div>
@@ -323,12 +332,62 @@
         <div class="f"><label>人数</label><select name="people"><option>1名</option><option>2名</option><option>3名</option><option>4名以上</option></select></div>
       </div>
       <div class="f"><label>ご要望など</label><textarea name="note" rows="3" placeholder="例：途中で1か所立ち寄りたい"></textarea></div>
+      <label class="chk"><input type="checkbox" name="agree" required><span><a href="privacy.html" target="_blank">プライバシーポリシー</a>に同意して送信します</span></label>
       <button class="btn btn-main" type="submit" style="width:100%">予約内容を送信する</button>
-      <p class="small">※試作版のため、現在は送信されません（Googleフォーム等と接続予定）。</p>
+      <p class="form-err" id="bookErr" hidden></p>
+      <p class="small">会員登録をすると、次回から名前・行き先・お車の入力が自動で入ります。<a href="#member">会員登録はこちら</a></p>
     </form>
     <div class="form-done card" id="formDone" style="max-width:640px;margin:0 auto">
       <h3>送信ありがとうございました</h3>
       <p>担当より折り返しお電話いたします。しばらくお待ちください。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 会員登録 ======================= -->
+<section id="member">
+  <div class="wrap">
+    <span class="tag">MEMBER</span>
+    <h2 class="sec">無料会員登録</h2>
+    <p class="sec-lead">ID・パスワードは不要です。一度登録すれば、次回からの予約がかんたんになります。</p>
+    <div class="grid g3" style="margin-bottom:28px">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg></div>
+        <h3>予約の入力がかんたん</h3>
+        <p>お名前・ご自宅・お車の情報が自動で入るので、お迎え場所と時間を入れるだけ。</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h14v6H5zM8 10v10M16 10v10M5 20h14"/></svg></div>
+        <h3>お電話もスムーズ</h3>
+        <p>電話番号でお客様情報を確認できるので、お電話での受付も短く済みます。</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-8-8 8-8h6l2 2z"/><circle cx="15" cy="9" r="1.5"/></svg></div>
+        <h3>会員特典</h3>
+        <p>会員さま向けの割引やポイントをご用意する予定です。<span class="ph">※内容は準備中</span></p>
+      </div>
+    </div>
+    <form class="book" id="memberForm">
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="f-row">
+        <div class="f"><label>お名前<span class="req">必須</span></label><input name="name" required autocomplete="name" placeholder="札幌 太郎"></div>
+        <div class="f"><label>フリガナ</label><input name="kana" placeholder="サッポロ タロウ"></div>
+      </div>
+      <div class="f"><label>電話番号<span class="req">必須</span></label><input name="tel" type="tel" required autocomplete="tel" inputmode="tel" placeholder="090-1234-5678"></div>
+      <div class="f"><label>ご自宅の住所（いつもの行き先）<span class="req">必須</span></label><input name="address" required autocomplete="street-address" placeholder="札幌市北区○条○丁目○-○"></div>
+      <div class="f-row">
+        <div class="f"><label>お車（車種）</label><input name="car" placeholder="例：プリウス"></div>
+        <div class="f"><label>お車の色</label><input name="carColor" placeholder="例：白"></div>
+      </div>
+      <div class="f"><label>よく使うお店・エリア</label><input name="usual" placeholder="例：すすきの、○○居酒屋"></div>
+      <div class="f"><label>メールアドレス（任意）</label><input name="email" type="email" autocomplete="email" placeholder="お知らせ・特典のご案内用"></div>
+      <label class="chk"><input type="checkbox" name="agree" required><span><a href="privacy.html" target="_blank">プライバシーポリシー</a>に同意して登録します</span></label>
+      <button class="btn btn-main" type="submit" style="width:100%">無料で会員登録する</button>
+      <p class="form-err" id="memberErr" hidden></p>
+    </form>
+    <div class="form-done card" id="memberDone" style="max-width:640px;margin:0 auto">
+      <h3>ご登録ありがとうございます</h3>
+      <p>次回から、この端末ではネット予約の入力が自動で入ります。お電話の際は登録した電話番号からおかけください。</p>
     </div>
   </div>
 </section>
@@ -396,11 +455,12 @@
       <ul>
         <li><a href="#area">対応エリア</a></li>
         <li><a href="#reserve">ネット予約</a></li>
+        <li><a href="#member">会員登録</a></li>
         <li><a href="#faq">よくある質問</a></li>
       </ul>
       <ul>
         <li><a href="#company">店舗情報</a></li>
-        <li><a href="#">プライバシーポリシー</a></li>
+        <li><a href="privacy.html">プライバシーポリシー</a></li>
       </ul>
     </div>
     <div class="copy">&copy; <span id="year"></span> <span data-bind="name">〇〇運転代行</span></div>
@@ -433,6 +493,8 @@ const SITE = {
   AREAS: ["中央区（すすきの・大通・札幌駅）", "北区", "東区", "白石区", "豊平区", "南区", "西区", "厚別区", "手稲区", "清田区"],
   PRICE_TABLE: [[1,2000],[2,2300],[3,2600],[4,2900],[5,3200],[6,3500],[7,3800],[8,4100],[9,4400],[10,4700],[11,5000]],
   OVER_PER_KM: 300,
+  // 予約・会員登録の送信先（Google Apps Script のウェブアプリURL）。空だと「試作モード」で送信しません
+  GAS_URL: "",
 };
 /* ========================================================= */
 
@@ -484,12 +546,67 @@ function renderStatus(mode) {
 renderStatus(SITE.STATUS);
 document.querySelectorAll("#proto button").forEach(b => b.addEventListener("click", () => renderStatus(b.dataset.s)));
 
-// 予約フォーム（試作：送信せず完了表示のみ）
-document.getElementById("bookForm").addEventListener("submit", e => {
+// ---------- 送信（Googleスプレッドシートへ） ----------
+const MEMBER_KEY = "daiko_member";
+function loadMember() { try { return JSON.parse(localStorage.getItem(MEMBER_KEY) || "null"); } catch (_) { return null; } }
+function saveMember(m) { try { localStorage.setItem(MEMBER_KEY, JSON.stringify(m)); } catch (_) {} }
+
+async function send(type, form, errId) {
+  const data = Object.fromEntries(new FormData(form).entries());
+  if (data.website) return true;            // スパム対策（人には見えない欄）
+  delete data.website; delete data.agree;
+  const err = document.getElementById(errId);
+  err.hidden = true;
+  if (!SITE.GAS_URL) { console.info("試作モード：送信内容", type, data); return data; }
+  try {
+    // Apps Script はCORSの都合で no-cors + text/plain で送る（結果は読めないが保存される）
+    await fetch(SITE.GAS_URL, { method: "POST", mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ type, ...data }) });
+    return data;
+  } catch (e) {
+    err.textContent = "送信できませんでした。通信状況をご確認のうえ、もう一度お試しいただくか、お電話ください。";
+    err.hidden = false;
+    return null;
+  }
+}
+
+function lockBtn(form, on) { const b = form.querySelector('button[type="submit"]'); b.disabled = on; b.style.opacity = on ? .6 : 1; }
+
+document.getElementById("bookForm").addEventListener("submit", async e => {
   e.preventDefault();
-  e.target.style.display = "none";
+  const f = e.target; lockBtn(f, true);
+  const ok = await send("reservation", f, "bookErr");
+  lockBtn(f, false);
+  if (!ok) return;
+  f.style.display = "none";
   document.getElementById("formDone").classList.add("show");
 });
+
+document.getElementById("memberForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target; lockBtn(f, true);
+  const data = await send("member", f, "memberErr");
+  lockBtn(f, false);
+  if (!data) return;
+  if (data !== true) saveMember(data);
+  f.style.display = "none";
+  document.getElementById("memberDone").classList.add("show");
+  prefillBooking();
+});
+
+// 会員情報があれば予約フォームに自動入力
+function prefillBooking() {
+  const m = loadMember();
+  if (!m) return;
+  const f = document.getElementById("bookForm");
+  const set = (n, v) => { const el = f.elements[n]; if (el && !el.value && v) el.value = v; };
+  set("name", m.name); set("tel", m.tel); set("to", m.address);
+  set("car", [m.carColor, m.car].filter(Boolean).join("の"));
+  const h = document.getElementById("memberHello");
+  h.textContent = `${m.name} 様（会員）の情報を入力済みです。お迎え場所と時間をご確認ください。`;
+  h.classList.add("show");
+}
+prefillBooking();
 const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
 document.querySelector('input[name="date"]').value = today.toISOString().slice(0, 10);
 
