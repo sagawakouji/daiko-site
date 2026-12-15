@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>料金シミュレーター｜運転代行</title>
+<style>
+  :root { --main:#0b3d91; --accent:#f5a400; --bg:#f4f6fa; --text:#222; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--text); }
+  .sim { max-width:720px; margin:0 auto; padding:16px; }
+  .sim h2 { color:var(--main); text-align:center; margin:8px 0 4px; }
+  .sim .lead { text-align:center; font-size:14px; margin:0 0 16px; }
+  .card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 2px 8px rgba(0,0,0,.08); margin-bottom:16px; }
+  .pick { display:flex; gap:8px; margin-bottom:8px; }
+  .pick button { flex:1; padding:10px; border:2px solid #ccc; border-radius:8px; background:#fff; font-size:15px; font-weight:bold; cursor:pointer; }
+  .pick button.active.from { border-color:#1a73e8; background:#e8f0fe; color:#1a73e8; }
+  .pick button.active.to { border-color:#d93025; background:#fce8e6; color:#d93025; }
+  .field { margin:8px 0; }
+  .field label { font-size:13px; font-weight:bold; display:block; margin-bottom:4px; }
+  .field .addr { font-size:13px; color:#555; min-height:1.2em; margin-top:2px; }
+  gmp-place-autocomplete { width:100%; }
+  #map { width:100%; height:320px; border-radius:8px; margin-top:8px; background:#ddd; }
+  .hint { font-size:12px; color:#666; margin:6px 0 0; }
+  .calc { display:block; width:100%; margin-top:12px; padding:14px; font-size:18px; font-weight:bold; color:#fff; background:var(--main); border:none; border-radius:8px; cursor:pointer; }
+  .calc:disabled { opacity:.5; cursor:default; }
+  .result { text-align:center; }
+  .result .price { font-size:40px; font-weight:bold; color:var(--main); }
+  .result .price small { font-size:18px; }
+  .result .meta { font-size:14px; color:#444; }
+  .note { font-size:12px; color:#666; line-height:1.6; }
+  .tel { display:block; margin-top:12px; padding:14px; text-align:center; background:var(--accent); color:#000; font-weight:bold; font-size:18px; border-radius:8px; text-decoration:none; }
+  .manual { display:flex; gap:8px; align-items:center; }
+  .manual input { flex:1; padding:10px; font-size:16px; border:1px solid #ccc; border-radius:8px; }
+  .manual button { padding:10px 16px; font-size:15px; border:none; border-radius:8px; background:var(--main); color:#fff; cursor:pointer; }
+  table.price-table { width:100%; border-collapse:collapse; font-size:14px; }
+  table.price-table th, table.price-table td { border-bottom:1px solid #eee; padding:6px; text-align:center; }
+  .error { color:#d93025; font-size:14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+
+<section class="sim" id="simulator">
+  <h2>料金シミュレーター</h2>
+  <p class="lead">出発地と目的地を選ぶと、ルートの距離から料金の目安を計算します。</p>
+
+  <!-- 地図モード（APIキーがあるとき） -->
+  <div class="card" id="mapMode" hidden>
+    <div class="pick">
+      <button type="button" class="from active" data-target="from">● 出発地（青）</button>
+      <button type="button" class="to" data-target="to">● 目的地（赤）</button>
+    </div>
+    <div class="field">
+      <label>出発地</label>
+      <div id="fromBox"></div>
+      <div class="addr" id="fromAddr"></div>
+    </div>
+    <div class="field">
+      <label>目的地</label>
+      <div id="toBox"></div>
+      <div class="addr" id="toAddr"></div>
+    </div>
+    <div id="map"></div>
+    <p class="hint">住所・店名で検索するか、地図をタップすると、選択中の地点（上のボタン）が設定されます。</p>
+    <button type="button" class="calc" id="calcBtn" disabled>ルートから料金を計算</button>
+    <p class="error" id="mapError" hidden></p>
+  </div>
+
+  <!-- 距離を直接入力（APIキーがない時・地図が使えない時の予備） -->
+  <div class="card">
+    <label style="font-size:13px;font-weight:bold;">距離がわかる方はこちら（km）</label>
+    <div class="manual" style="margin-top:6px;">
+      <input type="number" id="manualKm" min="0" step="0.1" placeholder="例：5.4" inputmode="decimal">
+      <button type="button" id="manualBtn">計算</button>
+    </div>
+  </div>
+
+  <div class="card result" id="result" hidden>
+    <div class="meta" id="resultMeta"></div>
+    <div class="price"><span id="resultPrice">0</span><small>円</small></div>
+    <div class="meta">（税込・目安）</div>
+    <a class="tel" id="telLink" href="#">電話で予約する</a>
+  </div>
+
+  <div class="card">
+    <table class="price-table" id="priceTable"><thead><tr><th>距離</th><th>料金</th></tr></thead><tbody></tbody></table>
+    <p class="note" id="notes"></p>
+  </div>
+</section>
+
+<script>
+/* =========================================================
+ * ここだけ編集すればOKの設定
+ * ========================================================= */
+const CONFIG = {
+  // Google Maps の APIキー（空のままだと「距離を直接入力」だけ動きます）
+  GOOGLE_MAPS_API_KEY: "AIzaSyCAh-S2ENLoq4HoDfzU2PNojpG29e6WyU0",
+  // 地図ID（Google Cloud で作成。テスト中は DEMO_MAP_ID のままで動きます）
+  MAP_ID: "DEMO_MAP_ID",
+  // 地図の初期表示位置（札幌駅）
+  CENTER: { lat: 43.0687, lng: 141.3508 },
+
+  // 料金表：「◯kmまで ◯円」
+  PRICE_TABLE: [
+    { km: 1,  yen: 2000 },
+    { km: 2,  yen: 2300 },
+    { km: 3,  yen: 2600 },
+    { km: 4,  yen: 2900 },
+    { km: 5,  yen: 3200 },
+    { km: 6,  yen: 3500 },
+    { km: 7,  yen: 3800 },
+    { km: 8,  yen: 4100 },
+    { km: 9,  yen: 4400 },
+    { km: 10, yen: 4700 },
+    { km: 11, yen: 5000 },
+  ],
+  // 料金表の最後（11km）を超えたら 1kmごとにこの金額を加算（※仮設定）
+  OVER_PER_KM: 300,
+
+  // 電話番号（予約ボタン用）
+  TEL: "000-0000-0000",
+
+  // 料金表の下に出す注意書き
+  NOTES: [
+    "表示金額は目安です。実際のルートや交通状況により変わることがあります。",
+    "1km未満の端数は切り上げて計算します（例：5.2km → 6kmの料金）。",
+  ],
+};
+/* ========================================================= */
+
+// 距離(km) → 料金
+function calcPrice(km) {
+  const t = CONFIG.PRICE_TABLE;
+  // 小数の誤差を避けるため 0.01km 単位に丸めてから切り上げ
+  const billedKm = Math.max(1, Math.ceil(Math.round(km * 100) / 100));
+  const row = t.find(r => billedKm <= r.km);
+  if (row) return { billedKm, yen: row.yen };
+  const last = t[t.length - 1];
+  return { billedKm, yen: last.yen + (billedKm - last.km) * CONFIG.OVER_PER_KM };
+}
+
+function showResult(km, extra) {
+  const { billedKm, yen } = calcPrice(km);
+  document.getElementById("resultMeta").textContent =
+    `距離 ${km.toFixed(1)}km（${billedKm}kmの料金）` + (extra ? `　${extra}` : "");
+  document.getElementById("resultPrice").textContent = yen.toLocaleString();
+  const r = document.getElementById("result");
+  r.hidden = false;
+  r.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// 料金表・注意書き・電話リンクの表示
+(function initStatic() {
+  const tbody = document.querySelector("#priceTable tbody");
+  CONFIG.PRICE_TABLE.forEach((r, i) => {
+    const label = i === 0 ? `${r.km}kmまで` : `${r.km}km`;
+    tbody.insertAdjacentHTML("beforeend", `<tr><td>${label}</td><td>${r.yen.toLocaleString()}円</td></tr>`);
+  });
+  const last = CONFIG.PRICE_TABLE[CONFIG.PRICE_TABLE.length - 1];
+  tbody.insertAdjacentHTML("beforeend",
+    `<tr><td>${last.km}km超</td><td>1kmごとに+${CONFIG.OVER_PER_KM.toLocaleString()}円</td></tr>`);
+  document.getElementById("notes").innerHTML = CONFIG.NOTES.map(n => "※" + n).join("<br>");
+  const tel = document.getElementById("telLink");
+  tel.href = "tel:" + CONFIG.TEL.replace(/[^0-9+]/g, "");
+  tel.textContent = `電話で予約する（${CONFIG.TEL}）`;
+
+  document.getElementById("manualBtn").addEventListener("click", () => {
+    const km = parseFloat(document.getElementById("manualKm").value);
+    if (!(km >= 0)) return;
+    showResult(km);
+  });
+})();
+
+// ---------- Google マップ部分 ----------
+const state = { target: "from", from: null, to: null, markers: {}, lines: [] };
+let map;
+
+function setPoint(which, latLng, label) {
+  state[which] = latLng;
+  state.placeMarker(which, latLng);
+  document.getElementById(which + "Addr").textContent = label || "";
+  document.getElementById("calcBtn").disabled = !(state.from && state.to);
+  // 出発地を決めたら自動で目的地の選択に切り替え
+  if (which === "from" && !state.to) selectTarget("to");
+}
+
+function selectTarget(which) {
+  state.target = which;
+  document.querySelectorAll(".pick button").forEach(b =>
+    b.classList.toggle("active", b.dataset.target === which));
+}
+
+async function initMap() {
+  const { Map } = await google.maps.importLibrary("maps");
+  const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary("marker");
+  const { PlaceAutocompleteElement } = await google.maps.importLibrary("places");
+  const { Geocoder } = await google.maps.importLibrary("geocoding");
+  const { Route } = await google.maps.importLibrary("routes");
+  const geocoder = new Geocoder();
+
+  document.getElementById("mapMode").hidden = false;
+  map = new Map(document.getElementById("map"), {
+    center: CONFIG.CENTER, zoom: 13, mapId: CONFIG.MAP_ID,
+    streetViewControl: false, mapTypeControl: false,
+  });
+
+  const pin = (color) => new PinElement({ background: color, borderColor: "#fff", glyphColor: "#fff" });
+  state.markers.from = new AdvancedMarkerElement({ content: pin("#1a73e8").element });
+  state.markers.to   = new AdvancedMarkerElement({ content: pin("#d93025").element });
+  state.placeMarker = (which, latLng) => { state.markers[which].position = latLng; state.markers[which].map = map; };
+
+  // 検索ボックス（住所・店名）
+  ["from", "to"].forEach(which => {
+    const ac = new PlaceAutocompleteElement({ includedRegionCodes: ["jp"],
+      locationBias: { center: CONFIG.CENTER, radius: 30000 } });
+    ac.placeholder = which === "from" ? "出発地を入力（例：すすきの駅）" : "目的地を入力（例：自宅の住所）";
+    document.getElementById(which + "Box").appendChild(ac);
+    ac.addEventListener("gmp-select", async ({ placePrediction }) => {
+      const place = placePrediction.toPlace();
+      await place.fetchFields({ fields: ["location", "displayName", "formattedAddress"] });
+      setPoint(which, place.location, place.displayName || place.formattedAddress);
+      map.panTo(place.location);
+    });
+  });
+
+  document.querySelectorAll(".pick button").forEach(b =>
+    b.addEventListener("click", () => selectTarget(b.dataset.target)));
+
+  // 地図タップで地点設定
+  map.addListener("click", async (e) => {
+    const which = state.target;
+    setPoint(which, e.latLng, "地図で選択した地点");
+    try {
+      const { results } = await geocoder.geocode({ location: e.latLng, language: "ja" });
+      if (results[0]) document.getElementById(which + "Addr").textContent =
+        results[0].formatted_address.replace(/^日本、(〒\d{3}-\d{4} )?/, "");
+    } catch (_) {}
+  });
+
+  // ルート計算
+  document.getElementById("calcBtn").addEventListener("click", async () => {
+    const err = document.getElementById("mapError");
+    err.hidden = true;
+    try {
+      const { routes } = await Route.computeRoutes({
+        origin: state.from, destination: state.to,
+        travelMode: "DRIVING", language: "ja", region: "jp",
+        fields: ["distanceMeters", "durationMillis", "path", "viewport"],
+      });
+      if (!routes || !routes.length) throw new Error("no route");
+      const route = routes[0];
+      state.lines.forEach(l => l.setMap(null));
+      state.lines = route.createPolylines();
+      state.lines.forEach(l => { l.setOptions({ strokeColor: "#0b3d91", strokeWeight: 6 }); l.setMap(map); });
+      if (route.viewport) map.fitBounds(route.viewport, 40);
+      const min = Math.round(route.durationMillis / 60000);
+      showResult(route.distanceMeters / 1000, `所要 約${min}分`);
+    } catch (e) {
+      console.error(e);
+      err.textContent = "ルートを計算できませんでした。地点を変えるか、距離を直接入力してください。";
+      err.hidden = false;
+    }
+  });
+}
+
+// APIキーがあるときだけ Google マップを読み込む
+if (CONFIG.GOOGLE_MAPS_API_KEY) {
+  (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})
+  ({ key: CONFIG.GOOGLE_MAPS_API_KEY, v: "weekly", language: "ja", region: "JP" });
+  initMap().catch(e => console.error("地図の読み込みに失敗:", e));
+} else {
+  initOsm();
+}
+
+// ---------- APIキーがないとき：OpenStreetMap で代用（お試し用） ----------
+function loadAsset(tag, attrs) {
+  return new Promise((ok, ng) => {
+    const el = document.createElement(tag);
+    Object.assign(el, attrs);
+    el.onload = ok; el.onerror = ng;
+    document.head.appendChild(el);
+  });
+}
+
+async function initOsm() {
+  try {
+    await loadAsset("link", { rel: "stylesheet", href: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" });
+    await loadAsset("script", { src: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" });
+  } catch (e) { console.error("地図の読み込みに失敗:", e); return; }
+
+  document.getElementById("mapMode").hidden = false;
+  map = L.map("map").setView([CONFIG.CENTER.lat, CONFIG.CENTER.lng], 13);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(map);
+
+  const icon = (color) => L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 11],
+    html: `<div style="width:22px;height:22px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)"></div>` });
+  state.markers.from = L.marker([0, 0], { icon: icon("#1a73e8") });
+  state.markers.to   = L.marker([0, 0], { icon: icon("#d93025") });
+  state.placeMarker = (which, ll) => state.markers[which].setLatLng([ll.lat, ll.lng]).addTo(map);
+
+  const nominatim = (path, params) =>
+    fetch(`https://nominatim.openstreetmap.org/${path}?` + new URLSearchParams({ format: "jsonv2", "accept-language": "ja", ...params }))
+      .then(r => r.json());
+  const shortAddr = (r) => (r.display_name || "").split(",").map(x => x.trim()).reverse()
+    .filter(x => x !== "日本" && !/^\d{3}-\d{4}$/.test(x)).join("");
+
+  // 検索ボックス（入力して「検索」）
+  ["from", "to"].forEach(which => {
+    const box = document.getElementById(which + "Box");
+    box.innerHTML = `<div class="manual"><input type="text" placeholder="${which === "from" ? "出発地（例：すすきの駅）" : "目的地（例：札幌市北区北24条西5丁目）"}"><button type="button">検索</button></div>`;
+    const input = box.querySelector("input");
+    const search = async () => {
+      const q = input.value.trim();
+      if (!q) return;
+      const res = await nominatim("search", { q, countrycodes: "jp", limit: 1,
+        viewbox: "140.9,43.3,141.8,42.8", bounded: 0 });
+      if (!res.length) { document.getElementById(which + "Addr").textContent = "見つかりませんでした。別の書き方か、地図をタップしてください。"; return; }
+      const ll = { lat: +res[0].lat, lng: +res[0].lon };
+      setPoint(which, ll, shortAddr(res[0]) || q);
+      map.setView([ll.lat, ll.lng], 15);
+    };
+    box.querySelector("button").addEventListener("click", search);
+    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); search(); } });
+  });
+
+  document.querySelectorAll(".pick button").forEach(b =>
+    b.addEventListener("click", () => selectTarget(b.dataset.target)));
+
+  // 地図タップで地点設定
+  map.on("click", async (e) => {
+    const which = state.target;
+    const ll = { lat: e.latlng.lat, lng: e.latlng.lng };
+    setPoint(which, ll, "地図で選択した地点");
+    try {
+      const r = await nominatim("reverse", { lat: ll.lat, lon: ll.lng, zoom: 18 });
+      if (r && r.display_name) document.getElementById(which + "Addr").textContent = shortAddr(r);
+    } catch (_) {}
+  });
+
+  // ルート計算（OSRM）
+  document.getElementById("calcBtn").addEventListener("click", async () => {
+    const err = document.getElementById("mapError");
+    err.hidden = true;
+    try {
+      const { from, to } = state;
+      const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+      const data = await fetch(url).then(r => r.json());
+      if (data.code !== "Ok" || !data.routes.length) throw new Error(data.code);
+      const route = data.routes[0];
+      state.lines.forEach(l => map.removeLayer(l));
+      const line = L.geoJSON(route.geometry, { style: { color: "#0b3d91", weight: 6 } }).addTo(map);
+      state.lines = [line];
+      map.fitBounds(line.getBounds(), { padding: [30, 30] });
+      showResult(route.distance / 1000, `所要 約${Math.round(route.duration / 60)}分`);
+    } catch (e) {
+      console.error(e);
+      err.textContent = "ルートを計算できませんでした。地点を変えるか、距離を直接入力してください。";
+      err.hidden = false;
+    }
+  });
+}
+</script>
+</body>
+</html>
