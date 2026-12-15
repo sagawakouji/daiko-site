@@ -13,7 +13,7 @@
  */
 const OWNER_EMAIL = "";   // 例："owner@example.com"（空ならメール通知なし）
 
-const MEMBER_HEADERS = ["登録日時", "更新日時", "お名前", "フリガナ", "電話番号", "住所", "車種", "車の色", "よく使うお店・エリア", "メール", "予約回数", "メモ（オーナー用）"];
+const MEMBER_HEADERS = ["登録日時", "更新日時", "お名前", "フリガナ", "電話番号", "住所", "車種", "車の色", "よく使う駐車場", "メール", "予約回数", "メモ（オーナー用）"];
 const RESERVE_HEADERS = ["受付日時", "会員", "お名前", "電話番号", "ご利用日", "お迎え時間", "お迎え場所", "行き先", "お車", "人数", "ご要望", "対応状況"];
 
 function doPost(e) {
@@ -61,7 +61,7 @@ function saveMember_(d) {
   const sh = sheet_("会員", MEMBER_HEADERS);
   const now = new Date();
   const row = findMemberRow_(sh, d.tel);
-  const vals = [d.name, d.kana, "'" + normTel_(d.tel), d.address, d.car, d.carColor, d.usual, d.email].map((v, i) => i === 2 ? v : safe_(v));
+  const vals = [d.name, d.kana, "'" + normTel_(d.tel), d.address, d.car, d.carColor, d.parking, d.email].map((v, i) => i === 2 ? v : safe_(v));
   if (row > 0) {
     // 同じ電話番号なら上書き更新（登録日時・予約回数・メモはそのまま）
     sh.getRange(row, 2).setValue(now);
@@ -71,7 +71,7 @@ function saveMember_(d) {
   }
   notify_("【会員登録】" + d.name + " 様", [
     "お名前：" + d.name, "電話：" + d.tel, "住所：" + d.address,
-    "お車：" + [d.carColor, d.car].filter(String).join(" "), row > 0 ? "（既存会員の情報更新）" : "（新規会員）",
+    "お車：" + [d.carColor, d.car].filter(String).join(" "), "駐車場：" + (d.parking || ""), row > 0 ? "（既存会員の情報更新）" : "（新規会員）",
   ]);
 }
 

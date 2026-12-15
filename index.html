@@ -335,7 +335,7 @@
       <label class="chk"><input type="checkbox" name="agree" required><span><a href="privacy.html" target="_blank">プライバシーポリシー</a>に同意して送信します</span></label>
       <button class="btn btn-main" type="submit" style="width:100%">予約内容を送信する</button>
       <p class="form-err" id="bookErr" hidden></p>
-      <p class="small">会員登録をすると、次回から名前・行き先・お車の入力が自動で入ります。<a href="#member">会員登録はこちら</a></p>
+      <p class="small">会員登録をすると、次回から名前・駐車場・行き先・お車が自動で入ります。<a href="#member">会員登録はこちら</a></p>
     </form>
     <div class="form-done card" id="formDone" style="max-width:640px;margin:0 auto">
       <h3>送信ありがとうございました</h3>
@@ -354,7 +354,7 @@
       <div class="card">
         <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg></div>
         <h3>予約の入力がかんたん</h3>
-        <p>お名前・ご自宅・お車の情報が自動で入るので、お迎え場所と時間を入れるだけ。</p>
+        <p>お名前・ご自宅・お車・いつもの駐車場が自動で入るので、時間を選ぶだけ。</p>
       </div>
       <div class="card">
         <div class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h14v6H5zM8 10v10M16 10v10M5 20h14"/></svg></div>
@@ -379,7 +379,7 @@
         <div class="f"><label>お車（車種）</label><input name="car" placeholder="例：プリウス"></div>
         <div class="f"><label>お車の色</label><input name="carColor" placeholder="例：白"></div>
       </div>
-      <div class="f"><label>よく使うお店・エリア</label><input name="usual" placeholder="例：すすきの、○○居酒屋"></div>
+      <div class="f"><label>よく使う駐車場</label><input name="parking" placeholder="例：すすきの○○パーキング、○○ビル地下駐車場"></div>
       <div class="f"><label>メールアドレス（任意）</label><input name="email" type="email" autocomplete="email" placeholder="お知らせ・特典のご案内用"></div>
       <label class="chk"><input type="checkbox" name="agree" required><span><a href="privacy.html" target="_blank">プライバシーポリシー</a>に同意して登録します</span></label>
       <button class="btn btn-main" type="submit" style="width:100%">無料で会員登録する</button>
@@ -600,7 +600,7 @@ function prefillBooking() {
   if (!m) return;
   const f = document.getElementById("bookForm");
   const set = (n, v) => { const el = f.elements[n]; if (el && !el.value && v) el.value = v; };
-  set("name", m.name); set("tel", m.tel); set("to", m.address);
+  set("name", m.name); set("tel", m.tel); set("from", m.parking); set("to", m.address);
   set("car", [m.carColor, m.car].filter(Boolean).join("の"));
   const h = document.getElementById("memberHello");
   h.textContent = `${m.name} 様（会員）の情報を入力済みです。お迎え場所と時間をご確認ください。`;
